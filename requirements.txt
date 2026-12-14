@@ -1,0 +1,10 @@
+torch>=2.2
+numpy
+datasets
+tokenizers
+huggingface_hub
+safetensors
+pyyaml
+pandas
+gradio
+pytest
