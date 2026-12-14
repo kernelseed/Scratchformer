@@ -1,6 +1,7 @@
 """Language-model pretraining data: text -> token stream -> fixed-length blocks."""
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -9,6 +10,7 @@ from tokenizers import Tokenizer
 from torch import Tensor
 from torch.utils.data import Dataset, Sampler
 
+CACHE_DIR = Path("data_cache")
 WIKITEXT = {"wikitext-2": "wikitext-2-raw-v1", "wikitext-103": "wikitext-103-raw-v1"}
 
 
@@ -28,6 +30,18 @@ def tokenize_lines(
         for enc in tokenizer.encode_batch(lines[start : start + chunk], add_special_tokens=False):
             parts.append(np.asarray(enc.ids + end, dtype=np.int32))
     return np.concatenate(parts)
+
+
+def wikitext_tokens(name: str, split: str, tokenizer_name: str) -> np.ndarray:
+    """Token stream of a WikiText split, cached on disk after the first call."""
+    path = CACHE_DIR / f"{name}_{split}_{tokenizer_name}.npy"
+    if not path.exists():
+        tokens = tokenize_lines(load_wikitext(name, split), Tokenizer.from_pretrained(tokenizer_name))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp.npy")
+        np.save(tmp, tokens)
+        tmp.replace(path)
+    return np.load(path)
 
 
 class PackedLMDataset(Dataset):

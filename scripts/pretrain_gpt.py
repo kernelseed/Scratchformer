@@ -3,10 +3,9 @@
 from dataclasses import asdict
 from functools import partial
 
-from tokenizers import Tokenizer
 from torch.utils.data import DataLoader
 
-from src.data.lm_data import PackedLMDataset, ResumableBatchSampler, load_wikitext, tokenize_lines
+from src.data.lm_data import PackedLMDataset, ResumableBatchSampler, wikitext_tokens
 from src.model.gpt import GPTModel
 from src.train.metrics import evaluate_lm, lm_loss, perplexity, unigram_loss
 from src.train.run import pretrain_parser, setup_run
@@ -22,16 +21,15 @@ def main() -> None:
     set_seed(train_cfg.seed)
     device = get_device()
 
-    tokenizer = Tokenizer.from_pretrained("gpt2")
-    train_tokens = tokenize_lines(load_wikitext(run.dataset, "train"), tokenizer)
-    val_tokens = tokenize_lines(load_wikitext(run.dataset, "validation"), tokenizer)
+    train_tokens = wikitext_tokens(run.dataset, "train", "gpt2")
+    val_tokens = wikitext_tokens(run.dataset, "validation", "gpt2")
     train_set = PackedLMDataset(train_tokens, cfg.max_seq_len)
     val_set = PackedLMDataset(val_tokens, cfg.max_seq_len)
     sampler = ResumableBatchSampler(len(train_set), train_cfg.batch_size, train_cfg.seed)
 
     model = GPTModel(cfg)
     baseline = unigram_loss(train_tokens, val_tokens[1:], cfg.vocab_size)
-    print(f"device {device} | {count_parameters(model) / 1e6:.1f}M parameters")
+    print(f"device {device} | {count_parameters(model) / 1e6:.1f}M parameters | amp {train_cfg.amp}")
     print(f"{run.dataset}: {len(train_tokens):,} train / {len(val_tokens):,} val tokens")
     print(f"unigram baseline: val loss {baseline:.3f}, perplexity {perplexity(baseline):.1f}")
 

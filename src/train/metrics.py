@@ -64,6 +64,40 @@ def evaluate_mlm(
     return {"val_loss": total / count, "val_mlm_acc": correct / count}
 
 
+def classification_loss(model: nn.Module, batch: dict[str, Tensor]) -> Tensor:
+    """Mean cross-entropy of a `SequenceClassifier`."""
+    logits = model(batch["input_ids"], batch["padding_mask"])
+    return F.cross_entropy(logits.float(), batch["labels"])
+
+
+def classification_scores(confusion: np.ndarray) -> dict[str, float]:
+    """Accuracy and macro-F1 from a confusion matrix (rows = true, columns = predicted)."""
+    correct = np.diag(confusion)
+    # F1 = 2TP / (2TP + FP + FN), and the denominator is the row sum plus the column sum.
+    f1 = 2 * correct / np.maximum(1, confusion.sum(axis=0) + confusion.sum(axis=1))
+    return {"acc": float(correct.sum() / confusion.sum()), "macro_f1": float(f1.mean())}
+
+
+@torch.no_grad()
+def confusion_matrix(
+    model: nn.Module, loader: Iterable[dict[str, Tensor]], device: torch.device, n_classes: int
+) -> np.ndarray:
+    """Count (true, predicted) pairs over a loader. The model must be in eval mode."""
+    counts = np.zeros((n_classes, n_classes), dtype=np.int64)
+    for batch in loader:
+        logits = model(batch["input_ids"].to(device), batch["padding_mask"].to(device))
+        np.add.at(counts, (batch["labels"].numpy(), logits.argmax(dim=-1).cpu().numpy()), 1)
+    return counts
+
+
+def evaluate_classifier(
+    model: nn.Module, loader: Iterable[dict[str, Tensor]], device: torch.device, n_classes: int
+) -> dict[str, float]:
+    """Validation accuracy and macro-F1."""
+    scores = classification_scores(confusion_matrix(model, loader, device, n_classes))
+    return {f"val_{name}": value for name, value in scores.items()}
+
+
 def unigram_loss(train: np.ndarray, val: np.ndarray, vocab_size: int) -> float:
     """Mean NLL of `val` under add-one-smoothed token frequencies from `train`.
 

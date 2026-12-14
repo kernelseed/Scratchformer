@@ -1,0 +1,18 @@
+# Shared by every backbone. The learning rate is picked per backbone from `lrs` by validation
+# accuracy after `sweep_epochs`, then a fresh run trains for `epochs`.
+lrs: [0.00002, 0.00003, 0.00005]
+sweep_epochs: 1
+epochs: 3
+max_len: 128
+dropout: 0.1
+train:
+  batch_size: 32
+  min_lr_ratio: 0.0
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  grad_clip: 1.0
+  log_every: 50
+  monitor: val_acc
+  higher_is_better: true
+  seed: 42
+  amp: auto

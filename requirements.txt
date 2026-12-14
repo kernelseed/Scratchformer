@@ -2,6 +2,7 @@ torch>=2.2
 numpy
 datasets
 tokenizers
+transformers
 huggingface_hub
 safetensors
 pyyaml

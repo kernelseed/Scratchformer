@@ -1,11 +1,11 @@
-# Transformer from scratch
+# Scratchformer
 
 A modular Transformer library in PyTorch that supports a GPT-style decoder and a BERT-style
 encoder from the same attention and block code. The full spec is in
 [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md).
 
-**Status:** both models and both pretraining scripts work and pass smoke tests. Full pretraining
-runs, classification fine-tuning and the final comparison come next.
+**Status:** all code is in place and tested. The full training runs are in progress, so the
+numbers below come from short smoke tests.
 
 ## Setup
 
@@ -74,6 +74,38 @@ its loss comes from token frequencies, its accuracy from always guessing the mos
 | 1000 | 6.76 | 11.9% |
 | *Baseline* | *7.39* | *4.5%* |
 
+## Full runs
+
+Times are estimates for an M1 Pro. Every command except `finetune_cls` can be resumed.
+
+```bash
+# Ablations: learning rate, context length, model size (about 3 hours; re-run to continue)
+python -m scripts.ablate_gpt --steps 500
+
+# 51M-parameter GPT on WikiText-103 (about 8 hours)
+python -m scripts.pretrain_gpt --config configs/gpt_50m.yaml --run-name gpt_50m
+
+# BERT with the same core, 41M parameters (about 3 hours)
+python -m scripts.pretrain_bert --config configs/bert_50m.yaml --run-name bert_50m
+
+# AG News: sweeps 3 learning rates, then trains 3 epochs and updates results/agnews/
+python -m scripts.finetune_cls --backbone bert_scratch   # or bert_random, gpt_scratch, hf_bert
+```
+
+`finetune_cls` also takes `--freeze` (train only the head), `--limit N` (smoke test),
+`--device`, `--bert-ckpt` and `--gpt-ckpt`.
+
+## Publish to Hugging Face
+
+```bash
+python -m scripts.publish_hf gpt          # writes export/gpt and checks that it reloads exactly
+python -m scripts.publish_hf classifier
+python -m scripts.publish_hf space        # demo app, bundling both models
+```
+
+Nothing is uploaded unless you add `--push --repo-id USER/NAME`. Uploads use the login from
+`hf auth login`, create private repos and refuse to touch public ones.
+
 ## Layout
 
 | Path | Contents |
@@ -89,6 +121,8 @@ its loss comes from token frequencies, its accuracy from always guessing the mos
 | `src/train/trainer.py`, `src/train/run.py` | training loop; CLI flags and run folders |
 | `src/train/metrics.py` | losses, perplexity, MLM accuracy, unigram baseline |
 | `src/utils/` | seeding, device detection, CSV logging, parameter count |
+| `src/model/heads.py`, `src/train/backbones.py` | classification head; the four compared backbones |
+| `src/hub.py`, `space/` | Hugging Face versions of the models; Gradio demo |
 | `configs/`, `scripts/` | YAML settings; command-line entry points |
 
 ## Assumptions
@@ -102,9 +136,18 @@ its loss comes from token frequencies, its accuracy from always guessing the mos
 - **Unigram baseline** uses training-set token counts with add-one smoothing.
 - **Effective batch size is 32** (16 x 2 accumulated) so that training fits in 16 GB.
 - **Logging** goes to stdout and CSV. TensorBoard is not used.
-- **Mixed precision** is used on CUDA only. That path has not been run, as development is on a Mac.
+- **Mixed precision:** fp16 with loss scaling on Apple GPUs (about 16% faster than fp32 on an
+  M1 Pro), bf16 on CUDA where supported. The CUDA path has not been run, as development is on a Mac.
+- **Equal-size comparison:** GPT and BERT use the same 8-layer, 512-wide core and the same number
+  of training tokens. GPT has more parameters only because its vocabulary is larger.
+- **Ablations** change one factor at a time with equal training tokens. They are short runs, so
+  they show early-training behaviour, not where each setting would end up.
 - **AG News split:** 5% of the training set is held out with a fixed seed. BERT pretraining never
   trains on those articles or on the test set.
 - **BERT sequences are packed to full length:** AG News articles are joined with `[SEP]`, so a
   sequence can hold several articles or start mid-article. All tokens use segment 0.
 - **BERT validation masks are fixed** once per run, so evaluations are comparable.
+
+## License
+
+[MIT](LICENSE)

@@ -12,7 +12,7 @@ from tokenizers import Tokenizer
 from torch.utils.data import DataLoader
 
 from src.data.cls_data import load_agnews
-from src.data.lm_data import PackedMLMDataset, ResumableBatchSampler, load_wikitext, tokenize_lines
+from src.data.lm_data import PackedMLMDataset, ResumableBatchSampler, tokenize_lines, wikitext_tokens
 from src.data.mlm_collator import MLMCollator
 from src.model.bert import BERTModel
 from src.train.metrics import IGNORE_INDEX, evaluate_mlm, mlm_loss, unigram_loss
@@ -37,7 +37,7 @@ def main() -> None:
     news = load_agnews()  # labels are not used; the test split is never touched
 
     def build(wiki_split: str, news_split: str) -> tuple[np.ndarray, PackedMLMDataset]:
-        wiki = tokenize_lines(load_wikitext(run.dataset, wiki_split), tokenizer)
+        wiki = wikitext_tokens(run.dataset, wiki_split, "bert-base-uncased")
         articles = tokenize_lines(news[news_split].texts, tokenizer, end_id=sep_id)
         print(f"{news_split}: {len(wiki):,} {run.dataset} + {len(articles):,} AG News tokens")
         tokens = np.concatenate([wiki, articles])

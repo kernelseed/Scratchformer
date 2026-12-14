@@ -9,10 +9,12 @@ import pytest
 import torch
 from torch.utils.data import DataLoader
 
+from scripts.ablate_gpt import VARIANTS, variant_config
 from src.data.lm_data import PackedLMDataset, ResumableBatchSampler
+from src.model.config import ModelConfig
 from src.model.gpt import GPTModel
 from src.train.metrics import evaluate_lm, lm_loss, unigram_loss
-from src.train.trainer import TrainConfig, Trainer, lr_at
+from src.train.trainer import TrainConfig, Trainer, lr_at, resolve_amp_dtype
 from src.utils.logging import RunLogger
 
 
@@ -110,3 +112,20 @@ def test_early_stopping_keeps_best_checkpoint(cfg, tmp_path):
     trainer.train()
     assert trainer.step == 3
     assert torch.load(tmp_path / "best.pt", weights_only=True)["step"] == 1
+
+
+def test_resolve_amp_dtype():
+    cpu, mps = torch.device("cpu"), torch.device("mps")
+    assert resolve_amp_dtype(cpu, "fp16") is None
+    assert resolve_amp_dtype(mps, "off") is None
+    assert resolve_amp_dtype(mps, "auto") == torch.float16
+    assert resolve_amp_dtype(mps, "bf16") == torch.bfloat16
+    with pytest.raises(ValueError, match="amp"):
+        resolve_amp_dtype(cpu, "fp8")
+
+
+@pytest.mark.parametrize("name", VARIANTS)
+def test_ablations_are_valid_and_see_equal_tokens(name):
+    raw = variant_config(name, steps=10)
+    model, train = ModelConfig(**raw["model"]), TrainConfig(**raw["train"])
+    assert model.max_seq_len * train.batch_size * train.grad_accum * train.max_steps == 8192 * 10
