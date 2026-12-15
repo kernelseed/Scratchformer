@@ -1,11 +1,27 @@
 # Scratchformer
 
-A modular Transformer library in PyTorch that supports a GPT-style decoder and a BERT-style
-encoder from the same attention and block code. The full spec is in
+A learning project: a GPT-style decoder and a BERT-style encoder written from scratch in
+PyTorch, with no ready-made model classes, sharing the same attention and block code. Both are
+pretrained on WikiText-103 and compared on news classification (AG News). The full spec is in
 [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md).
 
-**Status:** all code is in place and tested. The full training runs are in progress, so the
-numbers below come from short smoke tests.
+The models are small and are not meant to replace GPT-2 or BERT. The point is a controlled
+comparison: same core, same size and same data, plus a model with no pretraining to show what
+pretraining adds.
+
+**Status:** all code is in place and tested. The full training runs have not been done yet, so
+the numbers further down come from short smoke tests.
+
+## Results
+
+*Pending the full training runs.* When they finish, this section will show:
+
+- **AG News comparison:** test accuracy, macro-F1, parameters and training time for pretrained
+  BERT and GPT, BERT without pretraining, and Google's `bert-base-uncased`. Written by
+  `finetune_cls` to [results/agnews/comparison.md](results/agnews/comparison.md), with confusion matrices.
+- **RESULTS.md:** why a bidirectional encoder usually beats a decoder of the same size at
+  classification, using the numbers from these runs.
+- **GPT:** validation perplexity on WikiText-103 and sample generations.
 
 ## Setup
 

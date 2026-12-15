@@ -30,6 +30,7 @@ from src.utils.logging import count_parameters
 from src.utils.seed import set_seed
 
 EXPORT = Path("export")
+GITHUB = "https://github.com/kernelseed/Scratchformer"
 PROMPTS = ["The history of the city", "The film was released in", "Scientists discovered that"]
 SNIPPET = """```python
 import sys
@@ -56,7 +57,26 @@ def best_val_loss(run_dir: Path) -> float:
 def card(title: str, tags: list[str], dataset: str, body: str) -> str:
     """A model card: YAML metadata followed by Markdown."""
     meta = ["---", "license: mit", "language: en", "library_name: pytorch", f"datasets: [{dataset}]", "tags:"]
-    return "\n".join([*meta, *(f"- {t}" for t in tags), "---", "", f"# {title}", "", body])
+    source = f"Code, tests and full results: [{GITHUB.removeprefix('https://')}]({GITHUB})"
+    return "\n".join([*meta, *(f"- {t}" for t in tags), "---", "", f"# {title}", "", source, "", body])
+
+
+def comparison_table(this_model: str) -> str:
+    """The AG News comparison of all backbones run so far, with this model's row in bold."""
+    path = Path("results/agnews/comparison.csv")
+    if not path.exists():
+        return ""
+    with path.open() as f:
+        rows = list(csv.DictReader(f))
+    lines = ["| Model | Test accuracy | Macro-F1 | Parameters | Training time |", "|---|---|---|---|---|"]
+    for r in rows:
+        cells = [r["model"], f"{float(r['test_acc']):.1%}", f"{float(r['test_macro_f1']):.3f}",
+                 f"{r['params_m']}M", f"{r['train_minutes']} min"]
+        if r["model"] == this_model:
+            cells = [f"**{c}**" for c in cells]
+        lines.append("| " + " | ".join(cells) + " |")
+    note = "`bert_random` is the same model without pretraining; `hf_bert` is Google's pretrained `bert-base-uncased`."
+    return "\n## How it compares\n\nSame data, splits and settings for every model.\n\n" + "\n".join(lines) + f"\n\n{note}\n"
 
 
 def export_gpt(ckpt: Path, out: Path) -> None:
@@ -129,7 +149,7 @@ PyTorch, pretrained on {corpus}, then fine-tuned on AG News. A learning project.
 
 It was trained on short news from the mid-2000s and always picks one of the four labels, so
 expect mistakes on other kinds of text.
-
+{comparison_table(backbone)}
 ## Use
 
 """ + SNIPPET.format(body=f"""import torch
