@@ -115,7 +115,9 @@ model = GPTForHub.from_pretrained(path).eval()
 tokenizer = Tokenizer.from_file(f"{path}/tokenizer.json")
 ids = torch.tensor([tokenizer.encode("The history of the city").ids])
 print(tokenizer.decode(model.generate(ids, 60, 0.8, top_k=50, top_p=0.95)[0].tolist()))
-""") + "\n## Samples\n\nFirst output for each prompt, not hand-picked (temperature 0.8, top-k 50, top-p 0.95).\n\n"
+""") + "\n## Samples\n\nFirst output for each prompt, not hand-picked (temperature 0.8, top-k 50, top-p 0.95).\n" \
+        "The spaces around punctuation, headings such as `= = Reception = =` and numbers such as `13 @,@ 000` " \
+        "(13,000) copy the formatting of WikiText, the training text.\n\n"
     title = "Scratchformer"
     text = card(title, ["text-generation", "from-scratch"], "Salesforce/wikitext", body + "\n\n".join(samples))
     (out / "README.md").write_text(text + "\n")
@@ -219,6 +221,10 @@ def main() -> None:
         export_classifier(args.backbone, ckpt, args, out)
     else:
         export_space(out)
+    card_path = out / "README.md"
+    if args.repo_id and card_path.exists():
+        text = card_path.read_text().replace('"REPO_ID")  # set this to the id of this repo', f'"{args.repo_id}")')
+        card_path.write_text(text)
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) / 1e6
     print(f"exported and checked: {out} ({size:.0f} MB)")
     if args.push:
